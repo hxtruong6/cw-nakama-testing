@@ -17,7 +17,13 @@ async function exampleUsage() {
 
     // Example 1: Create and join as Player1
     console.log("\n--- Creating and joining match as Player1 ---");
-    const matchId = await nakama.createAndJoinArenaMatch();
+    const matchId = await nakama.createAndJoinArenaMatch({
+      arena_id: "0199edf7-418c-7bbe-8fe0-45ec294a9292",
+      name: `[${new Date().toISOString()}] Battle`,
+      bet_amount: 10,
+      waiting_time_seconds: 300,
+      description: "A challenging match for skilled players - circuit",
+    });
     console.log("✓ Match created and joined:", matchId);
 
     // Example 2: Join existing match as Player2
