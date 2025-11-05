@@ -1,0 +1,48 @@
+{
+  "data": {
+    "arena_match": {
+      "id": "019a53aa-2c7d-7e52-9f86-937dd0273e25",
+      "arena_id": "0199edf7-418c-7bbe-8fe0-45ec294a9292",
+      "name": "[2025-11-05T10:57:32.749Z] Battle - Player 1",
+      "description": "A challenging match for skilled players - 2025-11-05T10:57:32.563Z",
+      "waiting_time_seconds": 300,
+      "status": "ARENA_MATCH_STATUS_WAITING",
+      "player1_user_id": "019a500b-8b86-7f8f-8285-85c545cf69cd",
+      "player2_user_id": "019a3616-e739-7b65-8745-ddc1e60b9876",
+      "created_by": "019a500b-8b86-7f8f-8285-85c545cf69cd",
+      "created_at": "1762340252787000000"
+    },
+    "arena": {
+      "id": "0199edf7-418c-7bbe-8fe0-45ec294a9292",
+      "name": "con chuột",
+      "description": "chuột Jerry",
+      "is_active": true,
+      "created_at": "1760634028424000000",
+      "updated_at": "1760634028424000000"
+    },
+    "player1": {
+      "match_participant_id": "019a53aa-2c83-7192-8e6a-a27e0087876d",
+      "bet_amount": 10,
+      "state": "PARTICIPANT_STATE_READY",
+      "user_id": "019a500b-8b86-7f8f-8285-85c545cf69cd",
+      "username": "lili_44",
+      "avatar_url": "",
+      "nk_account_id": "8c06acbb-aa8f-44a1-844c-e68ccb05e19e",
+      "character_ref": {}
+    },
+    "player2": {
+      "match_participant_id": "019a53df-5f83-761a-b71e-87d7aff06061",
+      "bet_amount": 5,
+      "state": "PARTICIPANT_STATE_READY",
+      "user_id": "019a3616-e739-7b65-8745-ddc1e60b9876",
+      "username": "kai_518",
+      "avatar_url": "",
+      "nk_account_id": "9de04775-a6a1-46e1-a1e5-347183c92272",
+      "character_ref": {}
+    },
+    "audiences": []
+  },
+  "status": { "code": 0, "message": "Success", "is_success": true },
+  "error": null,
+  "metadata": null
+}

@@ -5,6 +5,7 @@ import {
   MatchData,
   MatchPresenceEvent,
 } from "@heroiclabs/nakama-js";
+import { handleError } from "./utils";
 
 interface CreateArenaMatchOptions {
   arena_id: string; // Arena ID
@@ -15,28 +16,13 @@ interface CreateArenaMatchOptions {
 }
 
 interface ArenaMatchOptions {
-  arenaMatchId?: string; // For joining existing match (alias for arena_match_id)
-  arena_match_id?: string; // For joining existing match
-  betAmount?: number; // For betting
-  bet_amount?: number; // For betting (snake_case alias)
-  betTargetUserId?: string; // For betting
-  bet_target_user_id?: string; // For betting (snake_case alias)
+  //   "arena_match_id": "{{arenaMatchId1}}", // id phòng thi đấu
+  //   "bet_amount": 5, // optional - dành cho user thứ 3 muốn đặt cược cho user 1 hoặc user2
+  //   "bet_target_user_id": "{{arenaPlayer1}}" //optional - dành cho user thứ 3 muốn đặt cược cho user 1 hoặc user2
+  arena_match_id: string;
+  bet_amount?: number;
+  bet_target_user_id?: string;
 }
-
-// data: {
-//     id: '019a5335-185e-770e-a342-46ea9623e5d6',
-//     arena_id: '0199edf7-418c-7bbe-8fe0-45ec294a9292',
-//     name: 'Norris20 Battle - cross-platform',
-//     description: 'A challenging match for skilled players - circuit',
-//     waiting_time_seconds: 300,
-//     status: 'ARENA_MATCH_STATUS_WAITING',
-//     player1_user_id: '019a500b-8b86-7f8f-8285-85c545cf69cd',
-//     created_by: '019a500b-8b86-7f8f-8285-85c545cf69cd',
-//     created_at: '1762332579908000000'
-//   },
-//   status: { code: 0, message: 'Success', is_success: true },
-//   error: null,
-//   metadata: null
 
 interface CreateAndJoinArenaMatchResponse {
   id: string;
@@ -119,10 +105,13 @@ class Nakama {
 
     // Handle match data (state updates from server)
     this.socket.onmatchdata = (matchData: MatchData) => {
+      // convert data from (property) MatchData.data: Uint8Array<ArrayBufferLike> to string
+      const data = new TextDecoder().decode(matchData.data);
+
       console.log("Match data received:", {
         matchId: matchData.match_id,
         opCode: matchData.op_code,
-        data: matchData.data,
+        data: data,
         sender: matchData.presence?.user_id,
       });
       // Handle match state updates here
@@ -151,10 +140,11 @@ class Nakama {
    * Create and join an arena match (Player1)
    * Calls create_and_join_arena_match RPC on server
    * @param options - Options for creating the match (arena_id, name, bet_amount, etc.)
+   * @returns The Nakama match ID (for joining via socket)
    */
   async createAndJoinArenaMatch(
     options: CreateArenaMatchOptions
-  ): Promise<string> {
+  ): Promise<{ nakamaMatchId: string; arenaMatchId: string }> {
     if (!this.client || !this.session || !this.socket) {
       throw new Error("Not authenticated. Call authenticate() first.");
     }
@@ -190,17 +180,21 @@ class Nakama {
       // Adjust this based on your server's response structure
       const responsePayload =
         response.payload as RPCResponse<CreateAndJoinArenaMatchResponse>;
-      const matchId = responsePayload.data.nakama_match_id;
 
-      if (!matchId || typeof matchId !== "string") {
+      if (!responsePayload.data || !responsePayload.data.nakama_match_id) {
         console.error("Response payload:", responsePayload);
         throw new Error(
-          "No match ID returned from server. Check server response structure."
+          "No nakama_match_id returned from server. Check server response structure."
         );
       }
 
+      const matchId = responsePayload.data.nakama_match_id;
+      const arenaMatchId = responsePayload.data.id; // This is the arena_match_id for Player 2
+
       this.matchID = matchId;
-      console.log("Match created, joining via socket... Match ID:", matchId);
+      console.log("Match created, joining via socket...");
+      console.log("Nakama Match ID:", matchId);
+      console.log("Arena Match ID (share with Player 2):", arenaMatchId);
 
       // Join the match via socket
       // This will trigger MatchJoinAttempt -> MatchJoin on server
@@ -212,11 +206,10 @@ class Nakama {
         size: match.size,
       });
 
-      console.log("Match joined successfully via socket!", match);
-
-      return matchId;
+      return { nakamaMatchId: matchId, arenaMatchId };
     } catch (error) {
-      console.error("Error creating/joining arena match:", error);
+      console.error("Error creating/joining arena match:");
+      await handleError(error);
       throw error;
     }
   }
@@ -226,7 +219,7 @@ class Nakama {
    * Calls join_arena_match RPC on server
    * @param options - Options for joining (arenaMatchId/arena_match_id, betAmount/bet_amount, betTargetUserId/bet_target_user_id)
    */
-  async joinArenaMatch(options: ArenaMatchOptions = {}): Promise<string> {
+  async joinArenaMatch(options: ArenaMatchOptions): Promise<string> {
     if (!this.client || !this.session || !this.socket) {
       throw new Error("Not authenticated. Call authenticate() first.");
     }
@@ -238,13 +231,13 @@ class Nakama {
       const rpcPayload: any = {};
 
       // Support both camelCase and snake_case for flexibility
-      const arenaMatchId = options.arena_match_id || options.arenaMatchId;
+      const arenaMatchId = options.arena_match_id;
       const betAmount =
-        options.bet_amount !== undefined
-          ? options.bet_amount
-          : options.betAmount;
+        options.bet_amount !== undefined ? options.bet_amount : undefined;
       const betTargetUserId =
-        options.bet_target_user_id || options.betTargetUserId;
+        options.bet_target_user_id !== undefined
+          ? options.bet_target_user_id
+          : undefined;
 
       if (arenaMatchId) {
         rpcPayload.arena_match_id = arenaMatchId;
@@ -260,16 +253,12 @@ class Nakama {
 
       const response = await this.client.rpc(this.session, rpcId, rpcPayload);
 
-      console.log("JoinArenaMatch RPC response:", response.payload);
+      console.log("JoinArenaMatch RPC response:", response);
 
       // Extract match ID from response
-      // Adjust this based on your server's response structure
+      // Try RPCResponse structure first, then fallback to direct structure
       const responsePayload = response.payload as any;
-      const matchId =
-        responsePayload?.match_id ||
-        responsePayload?.matchId ||
-        responsePayload?.matchIds?.[0] ||
-        responsePayload?.nakama_match_id; // Some servers return nakama_match_id
+      const matchId: string = responsePayload.data.nakama_match_id;
 
       if (!matchId || typeof matchId !== "string") {
         console.error("Response payload:", responsePayload);
@@ -293,7 +282,8 @@ class Nakama {
 
       return matchId;
     } catch (error) {
-      console.error("Error joining arena match:", error);
+      console.error("Error joining arena match:");
+      await handleError(error);
       throw error;
     }
   }
@@ -313,7 +303,8 @@ class Nakama {
       await this.socket.sendMatchState(matchId, opCode, data);
       console.log("Match data sent:", { matchId, opCode, data });
     } catch (error) {
-      console.error("Error sending match state:", error);
+      console.error("Error sending match state:");
+      await handleError(error);
       throw error;
     }
   }
@@ -332,7 +323,8 @@ class Nakama {
       console.log("Left match:", matchId);
       this.matchID = null;
     } catch (error) {
-      console.error("Error leaving match:", error);
+      console.error("Error leaving match:");
+      await handleError(error);
       throw error;
     }
   }

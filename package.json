@@ -4,7 +4,15 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "player1": "ts-node player1.ts",
+    "player2": "ts-node player2.ts",
+    "example": "ts-node match-example.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.24",
+    "ts-node": "^10.9.0",
+    "typescript": "^5.0.0"
   },
   "keywords": [],
   "author": "",
