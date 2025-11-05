@@ -6,19 +6,35 @@ import {
   ChannelMessage,
 } from "@heroiclabs/nakama-js";
 
-// const url = "nakama.cwgame.io";
-const url: string = "127.0.0.1:7350";
+// For production: const host = "nakama.cwgame.io";
+const host: string = "127.0.0.1";
+const port: string = "7350"; // Use "7351" for HTTPS/SSL
+const useSSL: boolean = false; // Set to true if your server uses SSL (port should be "7351" for local)
 
 async function testSocketConnection(): Promise<void> {
   // Initialize Nakama client
-  const useSSL: boolean = true; // Set to true if your server uses SSL
-  const client = new Client("defaultkey", url, "443", useSSL, 10000); // Host, port (as string), and timeout
+  // Client(serverKey, host, port, useSSL, timeout)
+  const client = new Client("defaultkey", host, port, useSSL, 10000);
 
   try {
-    // Authenticate using device ID (simplest auth method)
-    const deviceId: string = "unique-device-id-123"; // Replace with a unique ID
-    const session: Session = await client.authenticateDevice(deviceId);
+    // Authenticate using custom authentication
+    const customId: string = "d6a0bfdc-0cb4-47c0-8cfa-d2e46efa10e3";
+    const username: string = "lili_44";
+    const vars: Record<string, string> = {
+      event: "login",
+      username: "lili_44",
+      password: "pass123",
+    };
+
+    // DOC: Just login, don't create account if it doesn't exist
+    const session: Session = await client.authenticateCustom(
+      customId,
+      false, // create: true to create account if it doesn't exist
+      username,
+      vars
+    );
     console.log("Authenticated successfully:", session.user_id);
+    console.log("Username:", username);
 
     // Create a real-time socket
     const socket: Socket = client.createSocket(useSSL);
@@ -50,6 +66,27 @@ async function testSocketConnection(): Promise<void> {
     };
   } catch (error) {
     console.error("Error:", error);
+    // Try to extract more detailed error information
+    if (error && typeof error === "object" && "message" in error) {
+      console.error("Error message:", (error as { message: string }).message);
+    }
+    if (error && typeof error === "object" && "code" in error) {
+      console.error("Error code:", (error as { code: number }).code);
+    }
+    // If error has a json method (for Response objects)
+    if (
+      error &&
+      typeof error === "object" &&
+      "json" in error &&
+      typeof (error as { json: () => Promise<any> }).json === "function"
+    ) {
+      try {
+        const errorData = await (error as { json: () => Promise<any> }).json();
+        console.error("Error details:", errorData);
+      } catch (jsonError) {
+        console.error("Could not parse error JSON:", jsonError);
+      }
+    }
   }
 }
 
